@@ -1,0 +1,146 @@
+from collections import deque
+from math import prod
+import sys
+
+DIRS = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+
+def parse(text):
+    regions = []
+    for block in text.strip().split("\n\n"):
+        if "@" not in block:
+            continue
+        g = block.splitlines()
+        robots = [(r, c) for r, row in enumerate(g) for c, ch in enumerate(row) if ch == "@"]
+        shelters = [(r, c) for r, row in enumerate(g) for c, ch in enumerate(row) if ch == "S"]
+        regions.append((g, robots, shelters))
+    return regions
+
+
+def is_open(g, r, c):
+    return 0 <= r < len(g) and 0 <= c < len(g[r]) and g[r][c] != "#"
+
+
+def bfs(g, sources):
+    """Distance from the nearest source to every reachable cell."""
+    dist = {s: 0 for s in sources}
+    q = deque(sources)
+    while q:
+        r, c = q.popleft()
+        for dr, dc in DIRS:
+            nr, nc = r + dr, c + dc
+            if is_open(g, nr, nc) and (nr, nc) not in dist:
+                dist[(nr, nc)] = dist[(r, c)] + 1
+                q.append((nr, nc))
+    return dist
+
+
+# Part 1
+# Each robot moves on its own: shortest path per robot, then the best
+# robot-to-shelter pairing (bitmask DP).
+
+def part1_region(g, robots, shelters):
+    dist = []
+    for rob in robots:
+        d = bfs(g, [rob])
+        dist.append([d.get(s, float("inf")) for s in shelters])
+
+    best = {0: 0}
+    for i in range(len(robots)):
+        nxt = {}
+        for mask, cost in best.items():
+            for j in range(len(shelters)):
+                if not mask >> j & 1:
+                    m2, c2 = mask | 1 << j, cost + dist[i][j]
+                    if c2 < nxt.get(m2, float("inf")):
+                        nxt[m2] = c2
+        best = nxt
+    return min(best.values())
+
+
+# Part 2
+# Broadcast mode: every instruction moves all robots at once (each only if
+# it can). A* over the joint positions of all robots; the heuristic is the
+# largest distance from any robot to its nearest shelter.
+
+def part2_region(g, robots, shelters):
+    shelter_set = set(shelters)
+    to_shelter = bfs(g, shelters)
+    INF = float("inf")
+
+    def h(state):
+        return max(to_shelter.get(p, INF) for p in state)
+
+    def step(state, dr, dc):
+        tgt = []
+        for r, c in state:
+            nr, nc = r + dr, c + dc
+            tgt.append((nr, nc) if is_open(g, nr, nc) else (r, c))
+        moved = [t != s for t, s in zip(tgt, state)]
+        changed = True
+        while changed:  # robots can't end up on the same tile
+            changed = False
+            final = [t if m else s for t, s, m in zip(tgt, state, moved)]
+            counts = {}
+            for p in final:
+                counts[p] = counts.get(p, 0) + 1
+            for i in range(len(state)):
+                if moved[i] and counts[tgt[i]] > 1:
+                    moved[i] = False
+                    changed = True
+        return tuple(t if m else s for t, s, m in zip(tgt, state, moved))
+
+    start = tuple(robots)
+    if h(start) == INF:
+        return INF
+    g_cost = {start: 0}
+    buckets = {h(start): [start]}
+    closed = set()
+    f = h(start)
+    while buckets:
+        if f not in buckets:
+            f += 1
+            continue
+        bucket = buckets[f]
+        if not bucket:
+            del buckets[f]
+            continue
+        state = bucket.pop()
+        if state in closed or g_cost[state] + h(state) != f:
+            continue
+        closed.add(state)
+        gs = g_cost[state]
+        if all(p in shelter_set for p in state):
+            return gs
+        for dr, dc in DIRS:
+            ns = step(state, dr, dc)
+            if ns == state or ns in closed:
+                continue
+            hn = h(ns)
+            if hn == INF:
+                continue
+            if gs + 1 < g_cost.get(ns, INF):
+                g_cost[ns] = gs + 1
+                buckets.setdefault(gs + 1 + hn, []).append(ns)
+    return INF
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else "input.txt"
+    regions = parse(open(path).read())
+
+    p1 = [part1_region(*reg) for reg in regions]
+    print("Part 1 per region:", p1)
+    print("Part 1 answer:", prod(p1))
+
+    p2 = []
+    for i, reg in enumerate(regions, 1):
+        v = part2_region(*reg)
+        print(f"  region {i}: {v}")
+        p2.append(v)
+    print("Part 2 per region:", p2)
+    print("Part 2 answer:", prod(p2))
+
+
+if __name__ == "__main__":
+    main()
