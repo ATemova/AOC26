@@ -1,0 +1,48 @@
+import math
+
+# Puzzle input
+seed = "nctkdbwv"
+start = 1313
+length = 16
+
+
+# Part 1
+# Build the string step by step until it is long enough
+s = seed
+n = 1
+while len(s) < start + length - 1:
+    # take n letters starting at the nth letter (1-based), reversed
+    piece = s[n - 1 : 2 * n - 1]
+    s += piece[::-1]
+    n += 1
+
+# letters are counted from 1, Python counts from 0
+print("Part 1:", s[start - 1 : start - 1 + length])
+
+
+# Part 2
+# The string is far too long to build, so for each letter we work
+# backwards to find which earlier letter it was copied from.
+L0 = len(seed)
+
+
+# Find the letter at position p (counting from 1)
+def letter_at(p):
+    while p > L0:
+        # find the step n that added position p.
+        # after step n the length is L0 + n*(n+1)/2
+        m = p - L0
+        n = (math.isqrt(8 * m + 1) - 1) // 2
+        if L0 + n * (n + 1) // 2 < p:
+            n += 1
+        before = L0 + (n - 1) * n // 2  # length before step n
+        k = p - before                  # p is the k-th new letter of step n
+        # step n copied positions n .. 2n-1 in reverse,
+        # so the k-th new letter came from position 2n - k
+        p = 2 * n - k
+    return seed[p - 1]
+
+
+new_start = start + 100000000000000
+password = "".join(letter_at(new_start + i) for i in range(length))
+print("Part 2:", password)
