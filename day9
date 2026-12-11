@@ -1,0 +1,170 @@
+# Read the mainboard
+grid = [line.rstrip("\n") for line in open("input.txt") if line.strip()]
+H = len(grid)
+W = len(grid[0])
+
+# Directions: 0 = up, 1 = right, 2 = down, 3 = left
+DIRS = [(-1, 0), (0, 1), (1, 0), (0, -1)]
+
+# Which directions each trace shape connects to
+OPEN = {"|": {0, 2}, "-": {1, 3}, "F": {1, 2}, "7": {2, 3}, "L": {0, 1}, "J": {0, 3}}
+SHAPE = {frozenset(dirs): ch for ch, dirs in OPEN.items()}
+COST = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
+
+# Give every non-obstruction tile a number
+cells = [(r, c) for r in range(H) for c in range(W) if grid[r][c] != "#"]
+index = {pos: i for i, pos in enumerate(cells)}
+N = len(cells)
+
+# An "edge" is a possible wire between two neighboring tiles.
+# cell_edges[i][d] is the edge going from tile i in direction d (or None).
+edges = []
+edge_of = {}
+cell_edges = [[None] * 4 for _ in range(N)]
+for i, (r, c) in enumerate(cells):
+    for d, (dr, dc) in enumerate(DIRS):
+        j = index.get((r + dr, c + dc))
+        if j is None:
+            continue  # border or obstruction: no wire possible
+        key = (min(i, j), max(i, j))
+        if key not in edge_of:
+            edge_of[key] = len(edges)
+            edges.append(key)
+        cell_edges[i][d] = edge_of[key]
+
+# Edge values: 0 = no wire, 1 = wire, 2 = unknown
+UNKNOWN = 2
+start = bytearray([UNKNOWN] * len(edges))
+
+# Traces that are not damaged fix their edges right away
+for i, (r, c) in enumerate(cells):
+    ch = grid[r][c]
+    if ch in OPEN:
+        for d in range(4):
+            e = cell_edges[i][d]
+            if e is not None:
+                start[e] = 1 if d in OPEN[ch] else 0
+
+
+# Rule for each tile: it must have exactly 2 wires.
+# Fill in edges that are forced. Returns False if something is impossible.
+def propagate(val, todo):
+    todo = list(todo)
+    while todo:
+        i = todo.pop()
+        es = [e for e in cell_edges[i] if e is not None]
+        ones = sum(1 for e in es if val[e] == 1)
+        unknown = [e for e in es if val[e] == UNKNOWN]
+        if ones > 2 or ones + len(unknown) < 2:
+            return False
+        if not unknown:
+            continue
+        if ones == 2:
+            new = 0  # already has two wires, the rest must be empty
+        elif ones + len(unknown) == 2:
+            new = 1  # needs every remaining edge
+        else:
+            continue
+        for e in unknown:
+            val[e] = new
+            todo.extend(edges[e])
+    return True
+
+
+# Rule for the whole board: there must be one single loop.
+# Group tiles joined by wires; a wire inside one group would close a loop
+# early, so it can't exist (unless that group already holds every tile).
+def loop_rule(val):
+    parent = list(range(N))
+    size = [1] * N
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for e, (a, b) in enumerate(edges):
+        if val[e] == 1:
+            ra, rb = find(a), find(b)
+            if ra == rb:
+                if size[ra] != N:
+                    return None  # a small closed loop: impossible
+            else:
+                parent[ra] = rb
+                size[rb] += size[ra]
+
+    return [e for e, (a, b) in enumerate(edges)
+            if val[e] == UNKNOWN and find(a) == find(b)]
+
+
+# Use both rules until nothing changes
+def full_propagate(val, todo):
+    while True:
+        if not propagate(val, todo):
+            return False
+        forbidden = loop_rule(val)
+        if forbidden is None:
+            return False
+        if not forbidden:
+            return True
+        todo = []
+        for e in forbidden:
+            val[e] = 0
+            todo.extend(edges[e])
+
+
+# Add up the print time of every tile whose shape is known
+def print_time(val):
+    total = 0
+    for i, (r, c) in enumerate(cells):
+        es = cell_edges[i]
+        if any(e is not None and val[e] == UNKNOWN for e in es):
+            continue  # shape not known yet
+        dirs = frozenset(d for d in range(4) if es[d] is not None and val[es[d]] == 1)
+        if dirs in SHAPE:
+            total += COST[SHAPE[dirs]] * (1 + r + 1000 * c)
+    return total
+
+
+# Part 1
+# Only use the simple "exactly 2 wires per tile" rule
+val = bytearray(start)
+propagate(val, range(N))
+print("Part 1:", print_time(val))
+
+
+# Part 2
+# Use both rules, and when stuck, guess an edge and backtrack if it fails
+stack = [(bytearray(start), list(range(N)))]
+solution = None
+while stack:
+    val, todo = stack.pop()
+    if not full_propagate(val, todo):
+        continue  # this guess was wrong
+
+    # pick an unknown edge, preferably at the open end of a wire path
+    choice = None
+    for i in range(N):
+        es = [e for e in cell_edges[i] if e is not None]
+        if sum(1 for e in es if val[e] == 1) == 1:
+            for e in es:
+                if val[e] == UNKNOWN:
+                    choice = e
+                    break
+        if choice is not None:
+            break
+    if choice is None:
+        choice = next((e for e in range(len(edges)) if val[e] == UNKNOWN), None)
+
+    if choice is None:
+        solution = val  # every edge is known: done
+        break
+
+    # try "wire" first, then "no wire"
+    for guess in (0, 1):
+        new = bytearray(val)
+        new[choice] = guess
+        stack.append((new, list(edges[choice])))
+
+print("Part 2:", print_time(solution))
