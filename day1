@@ -1,0 +1,23 @@
+from collections import Counter
+
+# Read all IDs from the input file (one number per line)
+with open("input.txt") as f:
+    ids = [int(line) for line in f if line.strip()]
+
+# Count how many times each ID appears
+counts = Counter(ids)
+
+# Sort IDs by how often they appear (most common first)
+sorted_ids = sorted(counts, key=lambda x: counts[x], reverse=True)
+
+# Part 1
+# Take the three most common IDs and multiply them
+most_common = sorted_ids[:3]
+part1 = most_common[0] * most_common[1] * most_common[2]
+print("Part 1:", part1)
+
+# Part 2
+# Take the three least common IDs and multiply them
+least_common = sorted_ids[-3:]
+part2 = least_common[0] * least_common[1] * least_common[2]
+print("Part 2:", part2)
