@@ -1,0 +1,86 @@
+# Read the connections and build a list of neighbors for each light
+neighbors = {}
+with open("input.txt") as f:
+    for line in f:
+        line = line.strip()
+        if not line:
+            continue
+        light, others = line.split("-")
+        light = int(light)
+        for other in others.split(","):
+            other = int(other)
+            # connections go both ways
+            neighbors.setdefault(light, set()).add(other)
+            neighbors.setdefault(other, set()).add(light)
+
+# Corners are the only lights with exactly 2 connections
+corner = next(l for l in neighbors if len(neighbors[l]) == 2)
+
+# Build the first row by walking along the edge from the corner.
+# Edge lights have fewer than 4 connections.
+placed = {corner}
+row = [corner]
+current = min(neighbors[corner])  # either neighbor of a corner works
+while True:
+    row.append(current)
+    placed.add(current)
+    if len(neighbors[current]) == 2:
+        break  # reached the next corner, row is done
+    current = next(n for n in neighbors[current]
+                   if n not in placed and len(neighbors[n]) < 4)
+
+grid = [row]
+size = len(row)
+
+# Every other light is the only unplaced neighbor of the light above it
+for r in range(1, size):
+    new_row = []
+    for c in range(size):
+        above = grid[r - 1][c]
+        below = next(n for n in neighbors[above] if n not in placed)
+        new_row.append(below)
+        placed.add(below)
+    grid.append(new_row)
+
+
+# Part 1
+# The middle light of the square grid
+middle = size // 2
+print("Part 1:", grid[middle][middle])
+
+
+# Part 2
+# Remember where each light is in our grid
+position = {}
+for r in range(size):
+    for c in range(size):
+        position[grid[r][c]] = (r, c)
+
+# Where lights 1, 2 and 3 must end up
+targets = {1: (47, 30), 2: (29, 59), 3: (56, 35)}
+
+# Try all 8 ways to rotate/flip the grid
+for swap in (False, True):
+    for sx in (1, -1):
+        for sy in (1, -1):
+            # turn a grid position into coordinates using this rotation/flip
+            def turn(light):
+                r, c = position[light]
+                if swap:
+                    r, c = c, r
+                return (sx * r, sy * c)
+
+            # shift everything so light 1 lands on its target
+            x1, y1 = turn(1)
+            dx = targets[1][0] - x1
+            dy = targets[1][1] - y1
+
+            # check that lights 2 and 3 also land on their targets
+            ok = True
+            for light in (2, 3):
+                x, y = turn(light)
+                if (x + dx, y + dy) != targets[light]:
+                    ok = False
+            if ok:
+                x, y = turn(2026)
+                print(f"Part 2: {x + dx},{y + dy}")
