@@ -1,0 +1,36 @@
+# Read the barcodes from the input file (one per line)
+with open("input.txt") as f:
+    barcodes = [line.strip() for line in f if line.strip()]
+
+
+# Check if repeating 'length' instructions can produce the barcode
+def works(barcode, length):
+    chosen = {}  # which color each instruction position must be
+    for i, color in enumerate(barcode):
+        if color == "?":
+            continue  # unknown colors can be anything
+        pos = i % length  # which instruction prints this position
+        if pos in chosen and chosen[pos] != color:
+            return False  # two different colors need the same instruction
+        chosen[pos] = color
+    return True
+
+
+# Find the fewest instructions needed for one barcode
+def fewest(barcode):
+    for length in range(1, len(barcode) + 1):
+        if works(barcode, length):
+            return length
+
+
+# Part 1
+# Add up the fewest instructions for every barcode
+part1 = sum(fewest(b) for b in barcodes)
+print("Part 1:", part1)
+
+
+# Part 2
+# Join all lines into one long barcode and solve it once
+big_barcode = "".join(barcodes)
+part2 = fewest(big_barcode)
+print("Part 2:", part2)
