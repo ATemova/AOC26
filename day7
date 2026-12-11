@@ -1,0 +1,67 @@
+import re
+
+# Read all the instructions into a list of rules
+rules = []
+with open("input.txt") as f:
+    for line in f:
+        line = line.strip()
+        if not line:
+            continue
+        m = re.match(r"(\w+) is at (-?\d+),(-?\d+)", line)
+        if m:
+            rules.append(("at", m[1], (int(m[2]), int(m[3]))))
+            continue
+        m = re.match(r"(\w+) is ([+-]\d+),([+-]\d+) from (\w+)", line)
+        if m:
+            rules.append(("from", m[1], m[4], (int(m[2]), int(m[3]))))
+            continue
+        m = re.match(r"(\w+) is between (\w+) and (\w+)", line)
+        if m:
+            rules.append(("between", m[1], m[2], m[3]))
+
+# Known coordinates of each location
+pos = {}
+
+# Keep using the rules (forwards or backwards) until nothing new is found
+changed = True
+while changed:
+    changed = False
+    for rule in rules:
+        if rule[0] == "at":
+            _, a, p = rule
+            if a not in pos:
+                pos[a] = p
+                changed = True
+
+        elif rule[0] == "from":
+            # a = b + offset, so also b = a - offset
+            _, a, b, (dx, dy) = rule
+            if b in pos and a not in pos:
+                pos[a] = (pos[b][0] + dx, pos[b][1] + dy)
+                changed = True
+            elif a in pos and b not in pos:
+                pos[b] = (pos[a][0] - dx, pos[a][1] - dy)
+                changed = True
+
+        elif rule[0] == "between":
+            # z is the middle of x and y, so x = 2*z - y and y = 2*z - x
+            _, z, x, y = rule
+            if x in pos and y in pos and z not in pos:
+                pos[z] = ((pos[x][0] + pos[y][0]) / 2, (pos[x][1] + pos[y][1]) / 2)
+                changed = True
+            elif z in pos and x in pos and y not in pos:
+                pos[y] = (2 * pos[z][0] - pos[x][0], 2 * pos[z][1] - pos[x][1])
+                changed = True
+            elif z in pos and y in pos and x not in pos:
+                pos[x] = (2 * pos[z][0] - pos[y][0], 2 * pos[z][1] - pos[y][1])
+                changed = True
+
+
+# Part 1
+x, y = pos["SHOVEL"]
+print(f"Part 1: {int(x)},{int(y)}")
+
+# Part 2
+# X only appears inside other rules, so it is found by working backwards
+x, y = pos["X"]
+print(f"Part 2: {int(x)},{int(y)}")
