@@ -1,0 +1,45 @@
+# Read the map from the input file
+with open("input.txt") as f:
+    grid = [line.strip() for line in f if line.strip()]
+
+# Store the position (row, col) of every tree in a set for fast lookup
+trees = set()
+for r, line in enumerate(grid):
+    for c, ch in enumerate(line):
+        if ch == "#":
+            trees.add((r, c))
+
+rows = len(grid)
+cols = len(grid[0])
+
+
+# Part 1
+# Use each tree as the top-left corner and try every square size
+count = 0
+for (r, c) in trees:
+    k = 1
+    while r + k < rows and c + k < cols:
+        # check the other three corners
+        if (r, c + k) in trees and (r + k, c) in trees and (r + k, c + k) in trees:
+            count += 1
+        k += 1
+print("Part 1:", count)
+
+
+# Part 2
+# Every square has exactly one side that points "right and not up"
+# (dc > 0 and dr >= 0) and has the rest of the square on its rotated side.
+# So we try every pair of trees as that side and check the other two corners.
+tree_list = list(trees)
+count = 0
+for (r1, c1) in tree_list:
+    for (r2, c2) in tree_list:
+        dr = r2 - r1
+        dc = c2 - c1
+        if dc > 0 and dr >= 0:
+            # turn the side 90 degrees to find the other two corners
+            r3, c3 = r1 + dc, c1 - dr
+            r4, c4 = r2 + dc, c2 - dr
+            if (r3, c3) in trees and (r4, c4) in trees:
+                count += 1
+print("Part 2:", count)
