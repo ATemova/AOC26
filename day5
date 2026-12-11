@@ -1,0 +1,54 @@
+import re
+
+# Read the buttons from the input file, e.g. "[*9] [bksp] [1->9] ..."
+with open("input.txt") as f:
+    buttons = re.findall(r"\[(.*?)\]", f.read())
+
+
+# Press one button and return the new value on the screen
+def press(value, button):
+    s = str(value)
+    if button == "oct":
+        return int(oct(value)[2:])        # octal digits
+    if button == "bksp":
+        return int(s[:-1]) if len(s) > 1 else 0  # remove last digit
+    if button.startswith("*"):
+        return value * int(button[1:])    # multiply
+    if button.startswith("/"):
+        return value // int(button[1:])   # divide, rounded down
+    if "->" in button:
+        a, b = button.split("->")
+        return int(s.replace(a, b))       # replace digits
+    # otherwise it's a number button: append it
+    return int(button) if value == 0 else int(s + button)
+
+
+# Part 1
+# Find every value reachable with at most three presses
+seen = {0}
+current = {0}
+for _ in range(3):
+    next_values = set()
+    for value in current:
+        for button in buttons:
+            next_values.add(press(value, button))
+    seen |= next_values
+    current = next_values
+print("Part 1:", sum(seen))
+
+
+# Part 2
+# Keep pressing buttons until no new values appear.
+# A press that would go above 4 digits does nothing.
+seen = {0}
+todo = [0]
+while todo:
+    value = todo.pop()
+    for button in buttons:
+        new = press(value, button)
+        if new > 9999:
+            continue  # screen can't show it, so nothing changes
+        if new not in seen:
+            seen.add(new)
+            todo.append(new)
+print("Part 2:", sum(seen))
