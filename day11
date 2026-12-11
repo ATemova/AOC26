@@ -1,0 +1,60 @@
+import re
+
+# Parse the program: each instruction is (kind, X, condition)
+program = []
+for line in open("input.txt"):
+    m = re.match(r"acc = (?:acc \+ (-?\d+)|(-?\d+) - acc)(?: if acc ([<>]) (-?\d+))?", line)
+    add, sub, op, y = m.groups()
+    kind, x = ("add", int(add)) if add is not None else ("sub", int(sub))
+    program.append((kind, x, (op, int(y)) if op else None))
+
+INF = 10**30
+
+
+def holds(cond, v):
+    return cond is None or (v < cond[1] if cond[0] == "<" else v > cond[1])
+
+
+# Part 1: run the program forward on 2026
+acc = 2026
+for kind, x, cond in program:
+    if holds(cond, acc):
+        acc = acc + x if kind == "add" else x - acc
+print("Part 1:", acc)
+
+
+# Part 2: work backwards, keeping the set of possible values as intervals
+def clip(ivs, lo, hi):
+    return [(max(a, lo), min(b, hi)) for a, b in ivs if max(a, lo) <= min(b, hi)]
+
+
+def merge(ivs):
+    out = []
+    for a, b in sorted(ivs):
+        if out and a <= out[-1][1] + 1:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+values = [(2026, 2026)]
+for kind, x, cond in reversed(program):
+    # inputs for which the instruction ran
+    if kind == "add":
+        ran = [(a - x, b - x) for a, b in values]
+    else:
+        ran = [(x - b, x - a) for a, b in values]
+    # inputs for which the instruction was skipped (value unchanged)
+    skipped = []
+    if cond is None:
+        ran = clip(ran, -INF, INF)
+    elif cond[0] == "<":
+        ran = clip(ran, -INF, cond[1] - 1)
+        skipped = clip(values, cond[1], INF)
+    else:
+        ran = clip(ran, cond[1] + 1, INF)
+        skipped = clip(values, -INF, cond[1])
+    values = merge(ran + skipped)
+
+print("Part 2:", sum(b - a + 1 for a, b in values))
